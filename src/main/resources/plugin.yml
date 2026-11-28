@@ -1,5 +1,7 @@
 name: InfoBoard
 version: 1.0
 main: com.example.infoboard.InfoBoardPlugin
+api-version: 1.12
 author: you
 description: Personal sidebar information scoreboard for Spigot and Paper 1.12.2
+softdepend: [Essentials]
