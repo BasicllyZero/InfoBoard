@@ -21,18 +21,20 @@ import java.util.Map;
 import java.util.UUID;
 
 public class InfoBoardPlugin extends JavaPlugin implements Listener {
-    private static final int MAX_LINES = 15;
-    private static final int TEAM_PART_LIMIT = 16;
 
-    // These counters are intentionally session-only; they reset after a server restart.
-    private final Map<UUID, Integer> kills = new HashMap<UUID, Integer>();
-    private final Map<UUID, Integer> deaths = new HashMap<UUID, Integer>();
+    private static final int MAX_LINES = 15;
+    private static final int TEAM_PART_LIMIT = 16; // max prefix/suffix length in 1.12.2
+
+    // Kills and deaths are kept in memory, so they reset when the server restarts
+    private final Map<UUID, Integer> kills = new HashMap<>();
+    private final Map<UUID, Integer> deaths = new HashMap<>();
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
         Bukkit.getPluginManager().registerEvents(this, this);
 
+        // Give a board to anyone already online (e.g. after a /reload)
         for (Player player : Bukkit.getOnlinePlayers()) {
             createBoard(player);
         }
@@ -56,20 +58,20 @@ public class InfoBoardPlugin extends JavaPlugin implements Listener {
     @EventHandler
     public void onDeath(PlayerDeathEvent event) {
         Player victim = event.getEntity();
-        UUID victimId = victim.getUniqueId();
-        deaths.put(victimId, deaths.containsKey(victimId) ? deaths.get(victimId) + 1 : 1);
+        deaths.merge(victim.getUniqueId(), 1, Integer::sum);
 
         Player killer = victim.getKiller();
         if (killer != null) {
-            UUID killerId = killer.getUniqueId();
-            kills.put(killerId, kills.containsKey(killerId) ? kills.get(killerId) + 1 : 1);
+            kills.merge(killer.getUniqueId(), 1, Integer::sum);
         }
     }
 
     private void createBoard(Player player) {
         Scoreboard board = Bukkit.getScoreboardManager().getNewScoreboard();
         String title = color(getConfig().getString("title", "&6&lSERVER"));
-        Objective objective = board.registerNewObjective("infoboard", "dummy", title);
+
+        Objective objective = board.registerNewObjective("infoboard", "dummy");
+        objective.setDisplayName(title);
         objective.setDisplaySlot(DisplaySlot.SIDEBAR);
 
         int count = lineCount();
@@ -77,6 +79,7 @@ public class InfoBoardPlugin extends JavaPlugin implements Listener {
             Team team = board.registerNewTeam("line" + i);
             String entry = entryFor(i);
             team.addEntry(entry);
+            // Higher score sits higher on the sidebar
             objective.getScore(entry).setScore(count - i);
         }
 
@@ -94,11 +97,11 @@ public class InfoBoardPlugin extends JavaPlugin implements Listener {
             if (team == null) {
                 continue;
             }
-            String line = i < lines.size() ? lines.get(i) : "";
-            setLineText(team, color(fill(line, player)));
+            setLineText(team, color(fill(lines.get(i), player)));
         }
     }
 
+    // Each line is a team's prefix + suffix, so the text can be longer than 16 characters
     private void setLineText(Team team, String text) {
         if (text.length() <= TEAM_PART_LIMIT) {
             team.setPrefix(text);
@@ -108,11 +111,12 @@ public class InfoBoardPlugin extends JavaPlugin implements Listener {
 
         int split = TEAM_PART_LIMIT;
         if (text.charAt(split - 1) == ChatColor.COLOR_CHAR) {
-            split--;
+            split--; // don't cut a color code in half
         }
 
         String prefix = text.substring(0, split);
         String suffix = ChatColor.getLastColors(prefix) + text.substring(split);
+
         if (suffix.length() > TEAM_PART_LIMIT) {
             suffix = suffix.substring(0, TEAM_PART_LIMIT);
             if (suffix.charAt(suffix.length() - 1) == ChatColor.COLOR_CHAR) {
@@ -126,6 +130,9 @@ public class InfoBoardPlugin extends JavaPlugin implements Listener {
 
     private String fill(String line, Player player) {
         Location loc = player.getLocation();
+        int killCount = kills.getOrDefault(player.getUniqueId(), 0);
+        int deathCount = deaths.getOrDefault(player.getUniqueId(), 0);
+
         return line
                 .replace("{server}", getConfig().getString("server-name", "Server"))
                 .replace("{name}", player.getName())
@@ -136,10 +143,11 @@ public class InfoBoardPlugin extends JavaPlugin implements Listener {
                 .replace("{x}", String.valueOf(loc.getBlockX()))
                 .replace("{y}", String.valueOf(loc.getBlockY()))
                 .replace("{z}", String.valueOf(loc.getBlockZ()))
-                .replace("{kills}", String.valueOf(kills.containsKey(player.getUniqueId()) ? kills.get(player.getUniqueId()) : 0))
-                .replace("{deaths}", String.valueOf(deaths.containsKey(player.getUniqueId()) ? deaths.get(player.getUniqueId()) : 0));
+                .replace("{kills}", String.valueOf(killCount))
+                .replace("{deaths}", String.valueOf(deathCount));
     }
 
+    // A unique, invisible entry for each line (the color codes themselves)
     private String entryFor(int index) {
         return ChatColor.values()[index].toString();
     }
@@ -149,6 +157,6 @@ public class InfoBoardPlugin extends JavaPlugin implements Listener {
     }
 
     private String color(String text) {
-        return ChatColor.translateAlternateColorCodes('&', text == null ? "" : text);
+        return ChatColor.translateAlternateColorCodes('&', text);
     }
 }
