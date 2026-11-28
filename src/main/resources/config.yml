@@ -1,22 +1,24 @@
-# Sidebar title. Supports Minecraft color codes using &.
-title: "&6&lSURVIVAL"
+# Title at the top of the sidebar. Supports & color codes.
+title: "&6&lENCHANTED SMP"
 
-# Used by the {server} placeholder.
+# Used by the {server} placeholder
 server-name: "My Server"
 
-# Refresh interval in ticks (20 ticks = 1 second).
+# How often the board refreshes, in ticks (20 ticks = 1 second)
 update-interval-ticks: 20
 
 # One entry per line, top to bottom. Maximum 15 lines.
-# Placeholders: {server} {name} {health} {world} {online} {max}
+# Placeholders: {server} {name} {health} {money} {world} {online} {max}
 #               {x} {y} {z} {kills} {deaths}
+# {money} needs the Essentials plugin. Without it, the line shows N/A.
 lines:
   - "&bPlayer: &f{name}"
   - "&cHealth: &f{health}"
+  - "&aMoney: &f${money}"
   - "&eWorld: &f{world}"
   - "&aOnline: &f{online}/{max}"
   - ""
   - "&7Kills: &f{kills}"
   - "&7Deaths: &f{deaths}"
   - ""
-  - "&dplay.yourserver.net"
+  - "&dENCHANTEDSMP"
