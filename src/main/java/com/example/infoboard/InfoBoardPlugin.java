@@ -1,7 +1,5 @@
 package com.example.infoboard;
 
-import com.earth2me.essentials.Essentials;
-import com.earth2me.essentials.User;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
@@ -18,6 +16,8 @@ import org.bukkit.scoreboard.Objective;
 import org.bukkit.scoreboard.Scoreboard;
 import org.bukkit.scoreboard.Team;
 
+import java.lang.reflect.Method;
+import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.HashMap;
 import java.util.List;
@@ -34,15 +34,14 @@ public class InfoBoardPlugin extends JavaPlugin implements Listener {
     private final Map<UUID, Integer> deaths = new HashMap<>();
 
     // Null if Essentials is not installed
-    private Essentials essentials;
+    private Plugin essentials;
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
         Bukkit.getPluginManager().registerEvents(this, this);
 
-        Plugin ess = Bukkit.getPluginManager().getPlugin("Essentials");
-        essentials = (ess instanceof Essentials) ? (Essentials) ess : null;
+        essentials = Bukkit.getPluginManager().getPlugin("Essentials");
         if (essentials == null) {
             getLogger().info("Essentials not found, {money} will show N/A");
         }
@@ -161,16 +160,27 @@ public class InfoBoardPlugin extends JavaPlugin implements Listener {
                 .replace("{deaths}", String.valueOf(deathCount));
     }
 
-    // Reads the player's balance from Essentials, e.g. "1250.00"
+    // Reads the player's balance from Essentials, e.g. "1250.00".
+    // Uses reflection so the plugin builds without the Essentials library.
     private String getMoney(Player player) {
         if (essentials == null) {
             return "N/A";
         }
-        User user = essentials.getUser(player);
-        if (user == null) {
-            return "0.00";
+        try {
+            Method getUser = essentials.getClass().getMethod("getUser", Player.class);
+            Object user = getUser.invoke(essentials, player);
+            if (user == null) {
+                return "0.00";
+            }
+            Method getMoney = user.getClass().getMethod("getMoney");
+            Object value = getMoney.invoke(user);
+            if (value instanceof BigDecimal) {
+                return ((BigDecimal) value).setScale(2, RoundingMode.HALF_UP).toPlainString();
+            }
+            return String.valueOf(value);
+        } catch (Exception e) {
+            return "N/A";
         }
-        return user.getMoney().setScale(2, RoundingMode.HALF_UP).toPlainString();
     }
 
     // A unique, invisible entry for each line (the color codes themselves)
