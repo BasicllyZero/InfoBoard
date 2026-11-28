@@ -1,0 +1,22 @@
+# Sidebar title. Supports Minecraft color codes using &.
+title: "&6&lSURVIVAL"
+
+# Used by the {server} placeholder.
+server-name: "My Server"
+
+# Refresh interval in ticks (20 ticks = 1 second).
+update-interval-ticks: 20
+
+# One entry per line, top to bottom. Maximum 15 lines.
+# Placeholders: {server} {name} {health} {world} {online} {max}
+#               {x} {y} {z} {kills} {deaths}
+lines:
+  - "&bPlayer: &f{name}"
+  - "&cHealth: &f{health}"
+  - "&eWorld: &f{world}"
+  - "&aOnline: &f{online}/{max}"
+  - ""
+  - "&7Kills: &f{kills}"
+  - "&7Deaths: &f{deaths}"
+  - ""
+  - "&dplay.yourserver.net"
