@@ -1,5 +1,7 @@
 package com.example.infoboard;
 
+import com.earth2me.essentials.Essentials;
+import com.earth2me.essentials.User;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
@@ -8,6 +10,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scoreboard.DisplaySlot;
@@ -15,6 +18,7 @@ import org.bukkit.scoreboard.Objective;
 import org.bukkit.scoreboard.Scoreboard;
 import org.bukkit.scoreboard.Team;
 
+import java.math.RoundingMode;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,10 +33,19 @@ public class InfoBoardPlugin extends JavaPlugin implements Listener {
     private final Map<UUID, Integer> kills = new HashMap<>();
     private final Map<UUID, Integer> deaths = new HashMap<>();
 
+    // Null if Essentials is not installed
+    private Essentials essentials;
+
     @Override
     public void onEnable() {
         saveDefaultConfig();
         Bukkit.getPluginManager().registerEvents(this, this);
+
+        Plugin ess = Bukkit.getPluginManager().getPlugin("Essentials");
+        essentials = (ess instanceof Essentials) ? (Essentials) ess : null;
+        if (essentials == null) {
+            getLogger().info("Essentials not found, {money} will show N/A");
+        }
 
         // Give a board to anyone already online (e.g. after a /reload)
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -137,6 +150,7 @@ public class InfoBoardPlugin extends JavaPlugin implements Listener {
                 .replace("{server}", getConfig().getString("server-name", "Server"))
                 .replace("{name}", player.getName())
                 .replace("{health}", String.valueOf((int) Math.ceil(player.getHealth())))
+                .replace("{money}", getMoney(player))
                 .replace("{world}", player.getWorld().getName())
                 .replace("{online}", String.valueOf(Bukkit.getOnlinePlayers().size()))
                 .replace("{max}", String.valueOf(Bukkit.getMaxPlayers()))
@@ -145,6 +159,18 @@ public class InfoBoardPlugin extends JavaPlugin implements Listener {
                 .replace("{z}", String.valueOf(loc.getBlockZ()))
                 .replace("{kills}", String.valueOf(killCount))
                 .replace("{deaths}", String.valueOf(deathCount));
+    }
+
+    // Reads the player's balance from Essentials, e.g. "1250.00"
+    private String getMoney(Player player) {
+        if (essentials == null) {
+            return "N/A";
+        }
+        User user = essentials.getUser(player);
+        if (user == null) {
+            return "0.00";
+        }
+        return user.getMoney().setScale(2, RoundingMode.HALF_UP).toPlainString();
     }
 
     // A unique, invisible entry for each line (the color codes themselves)
